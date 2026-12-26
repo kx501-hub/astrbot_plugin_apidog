@@ -63,6 +63,19 @@ def _get_loop_or_none() -> asyncio.AbstractEventLoop | None:
             return None
 
 
+def validate_schedules(schedules: list[dict]) -> None:
+    """面板保存前使用与任务注册相同的 Cron 解析规则。"""
+    for index, item in enumerate(schedules, 1):
+        if item.get("enabled") is False:
+            continue
+        try:
+            CronTrigger.from_crontab(str(item.get("cron", "")).strip())
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(
+                f"第 {index} 个计划任务的 Cron 表达式无效，请检查时间范围。"
+            ) from exc
+
+
 def _register_jobs(
     scheduler: AsyncIOScheduler,
     data_dir: Path,

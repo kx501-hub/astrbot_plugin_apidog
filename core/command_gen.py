@@ -112,7 +112,7 @@ def inject_commands_into_main(main_path: Path, apis: list[dict[str, Any]]) -> No
         return
     inner = _build_main_class_methods(apis)
     block = f"    {_BEGIN_MARKER}\n{inner}\n    {_END_MARKER}"
-    new_text = pattern.sub(block, text, count=1)
+    new_text = pattern.sub(lambda _: block, text, count=1)
     if new_text == text:
         return
     main_path.parent.mkdir(parents=True, exist_ok=True)

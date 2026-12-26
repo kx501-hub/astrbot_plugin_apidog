@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import keyword
 import re
 import tempfile
 from pathlib import Path
@@ -38,7 +39,8 @@ def _llm_safe_method_name(index: int) -> str:
 
 
 def _llm_one_line(s: str) -> str:
-    return " ".join((s or "").split())
+    line = " ".join((s or "").split())
+    return json.dumps(line, ensure_ascii=False)[1:-1]
 
 
 def _py_param_name(name: str) -> str:
@@ -81,14 +83,20 @@ def _build_llm_tool_methods(apis: list[dict[str, Any]]) -> str:
             sig_params: list[str] = []
             doc_params: list[tuple[str, str, str]] = []  # (orig_key, ident, desc)
             raw_parts: list[str] = []
+            used = {"self", "event", "execute_apidog_llm_tool"}
 
             for spec in specs:
                 ident = _py_param_name(spec.name)
+                if not ident.isidentifier() or keyword.iskeyword(ident) or ident in used:
+                    ident = f"param_{len(used)}"
+                    while ident in used:
+                        ident += "_"
+                used.add(ident)
                 sig_params.append(f"{ident}: str = ''")
-                d = desc_map.get(spec.name) or spec.name
+                d = _llm_one_line(desc_map.get(spec.name) or spec.name)
                 doc_params.append((spec.name, ident, d))
                 key_lit = json.dumps(spec.name, ensure_ascii=False)
-                raw_parts.append(f"({ident}.strip() and f\"{spec.name}={{{ident}.strip()}}\")")
+                raw_parts.append(f"({ident}.strip() and {key_lit} + '=' + {ident}.strip())")
 
             sig = ", ".join(sig_params)
             lines.append(f"    @filter.llm_tool(name={name_literal})")
@@ -149,7 +157,7 @@ def inject_llm_tools_into_main(main_path: Path, apis: list[dict[str, Any]]) -> N
         return
     inner = _build_llm_tool_methods(apis)
     block = f"    {_LLM_BEGIN_MARKER}\n{inner}\n    {_LLM_END_MARKER}"
-    new_text = pattern.sub(block, text, count=1)
+    new_text = pattern.sub(lambda _: block, text, count=1)
     if new_text == text:
         return
     main_path.parent.mkdir(parents=True, exist_ok=True)

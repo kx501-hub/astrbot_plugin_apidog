@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import os
 import tempfile
@@ -15,11 +16,16 @@ from ..core.command_gen import inject_commands_if_changed
 from ..core.tool_gen import inject_llm_tools_if_changed
 from ..core.log_helper import logger
 from ..runtime import scheduler as scheduler_mod
+from .validation import validate_document
 
 PLUGIN_NAME = "astrbot_plugin_apidog"
 _RESOURCES = ("config", "apis", "schedules", "groups", "auth")
 _LEGACY_CONFIG_KEYS = ("api_port", "api_pwd_hash")
 _MAIN_PY_PATH = Path(__file__).resolve().parent.parent / "main.py"
+
+
+def _revision(document: dict) -> str:
+    return hashlib.sha256(json.dumps(document, sort_keys=True).encode()).hexdigest()
 
 
 class PageAPI:
@@ -63,6 +69,25 @@ class PageAPI:
             if os.path.exists(temporary):
                 os.unlink(temporary)
 
+    def _choices(self, resource: str) -> dict:
+        """只提供下拉选项，编辑接口时无需将认证密钥发给浏览器。"""
+        if resource == "apis":
+            auth = self._read("auth")
+            groups = self._read("groups")
+            return {
+                "auth": list(auth),
+                "users": list(groups.get("user_groups", {})),
+                "chats": list(groups.get("group_groups", {})),
+            }
+        if resource == "schedules":
+            return {"apis": [
+                {"id": item.get("id") or item.get("command"), "name": item.get("name", "")}
+                for item in self._read("apis").get("apis", [])
+                if isinstance(item, dict) and item.get("enabled", True) is not False
+                and (item.get("id") or item.get("command"))
+            ]}
+        return {}
+
     def _reader(self, resource: str):
         async def read():
             try:
@@ -71,10 +96,21 @@ class PageAPI:
                     raise ValueError("配置文件必须是 JSON 对象")
                 if resource in ("apis", "schedules"):
                     result = raw.get(resource, [])
+                    if not isinstance(result, list) or not all(isinstance(x, dict) for x in result):
+                        raise ValueError("配置列表格式无效")
                 elif resource == "config":
                     result = {k: v for k, v in raw.items() if k not in _LEGACY_CONFIG_KEYS}
                 else:
                     result = raw
+                if getattr(request, "query", {}).get("panel") == "1":
+                    try:
+                        choices = self._choices(resource)
+                    except (OSError, ValueError, AttributeError, TypeError):
+                        logger.warning("ApiDog 无法读取关联配置 %s", resource)
+                        choices = {"unavailable": True}
+                    return json_response({
+                        "document": result, "revision": _revision(raw), "choices": choices,
+                    })
                 return json_response(result)
             except (OSError, ValueError):
                 logger.exception("Failed to read ApiDog %s", resource)
@@ -87,21 +123,23 @@ class PageAPI:
                 body = await request.json(default=None)
                 if not isinstance(body, dict):
                     raise ValueError("请求必须是 JSON 对象")
-                if resource in ("apis", "schedules"):
-                    items = body.get(resource)
-                    if not isinstance(items, list) or any(not isinstance(x, dict) for x in items):
-                        raise ValueError(f"{resource} 必须是对象数组")
-                    body = {resource: items}
-                if resource == "groups":
-                    for key in ("user_groups", "group_groups"):
-                        groups = body.get(key, {})
-                        if not isinstance(groups, dict) or any(
-                            not isinstance(ids, list) or any(not isinstance(i, str) for i in ids)
-                            for ids in groups.values()
-                        ):
-                            raise ValueError(f"{key} 必须是组名到 ID 字符串数组的映射")
-            except (ValueError, TypeError) as exc:
+                panel = isinstance(body.get("revision"), str) and "document" in body
+                if panel:
+                    if _revision(self._read(resource)) != body["revision"]:
+                        return error_response(
+                            "其他页面已更新这份配置。请先保留你的修改，再重新读取。", status_code=409
+                        )
+                    value = body["document"]
+                    body = {resource: value} if resource in ("apis", "schedules") else value
+                    if not isinstance(body, dict):
+                        raise ValueError("请提交有效的配置对象。")
+                body = validate_document(resource, body)
+                if panel and resource == "schedules":
+                    scheduler_mod.validate_schedules(body["schedules"])
+            except (ValueError, TypeError, OverflowError) as exc:
                 return error_response(str(exc), status_code=400)
+            except OSError:
+                return error_response("无法读取当前配置，未保存修改。", status_code=500)
 
             try:
                 if resource == "config":
@@ -119,17 +157,28 @@ class PageAPI:
             invalidate = getattr(loader, f"invalidate_{resource}", None)
             if invalidate:
                 invalidate(self.data_dir)
+            reload_pending = False
             try:
                 if resource == "apis":
                     command_changed = inject_commands_if_changed(_MAIN_PY_PATH, body["apis"])
                     tool_changed = inject_llm_tools_if_changed(_MAIN_PY_PATH, body["apis"])
                     if command_changed or tool_changed:
                         self.schedule_reload()
+                        reload_pending = True
                 elif resource == "schedules":
                     scheduler_mod.reload_schedules(self.data_dir)
             except Exception:
                 logger.exception("ApiDog configuration saved but activation failed")
+                if panel:
+                    return json_response({
+                        "saved": True, "revision": _revision(body),
+                        "warning": "已保存，但未能立即生效。请重载插件并查看日志。",
+                    })
                 return error_response("配置已保存，但立即生效失败，请在插件管理中重载并检查日志", status_code=500)
+            if panel:
+                return json_response({
+                    "saved": True, "revision": _revision(body), "reload_pending": reload_pending,
+                })
             return json_response({"saved": True})
         return save
 
