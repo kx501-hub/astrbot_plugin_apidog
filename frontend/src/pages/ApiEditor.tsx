@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { asObject, assertNames, errorText, formatJSON, parseJSON, splitList, type Choices, type Row } from "../api";
+import { assertNames, errorText, formatJSON, parseJSON, splitList, type Choices, type Row } from "../api";
+import { RequestFields, requestObject, requestValues } from "./RequestFields";
 import { Dialog, Toggle } from "../Panel";
 
 const sections = ["基本信息", "请求", "响应", "认证与权限", "调用限制"];
 const responseTypes = { text: "文本", image: "图片", video: "视频", audio: "音频" };
 const methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
-const jsonLabels = { headers: "请求头", params: "查询参数", body: "请求体" };
 const numberValue = (value: string) => value === "" ? undefined : Number(value);
 const groupText = (value: unknown) => Array.isArray(value) ? value.join(", ") : "";
 
@@ -41,8 +41,8 @@ export default function ApiEditor({ initial, index, rows, choices, close, apply 
   const [row, setRow] = useState(initial);
   const [problem, setProblem] = useState("");
   const [raw, setRaw] = useState(() => ({
-    headers: formatJSON(initial.headers ?? {}),
-    params: formatJSON(initial.params ?? {}),
+    headers: requestValues(initial.headers),
+    params: requestValues(initial.params),
     body: initial.body == null ? "" : formatJSON(initial.body),
   }));
   const [params, setParams] = useState(() =>
@@ -79,9 +79,8 @@ export default function ApiEditor({ initial, index, rows, choices, close, apply 
         allowed_user_groups: splitList(users), allowed_group_groups: splitList(chats),
       };
       target = 1;
-      for (const key of ["headers", "params"] as const) {
-        next[key] = asObject(parseJSON(raw[key].trim() || "{}", jsonLabels[key]), jsonLabels[key]);
-      }
+      next.headers = requestObject(raw.headers, "请求头");
+      next.params = requestObject(raw.params, "查询参数");
       const body = raw.body.trim() ? parseJSON(raw.body, "请求体") : null;
       if (body !== null && typeof body !== "object" && typeof body !== "string") {
         throw new Error("请求体应为 JSON 对象、数组或带双引号的字符串。");
@@ -149,13 +148,16 @@ export default function ApiEditor({ initial, index, rows, choices, close, apply 
         </details>
       </>}
       {section === 1 && <>
-        <p className="full">使用 JSON 填写。用 <code>{"{{city}}"}</code> 接收 city 参数，用 <code>{"{{city|北京}}"}</code> 设置默认值。</p>
-        {(["headers", "params", "body"] as const).map(key =>
-          (key !== "body" || hasBody || raw.body) && <label className="full" key={key}>
-            {jsonLabels[key]}{key === "body" && !hasBody ? "（当前请求方法不会发送）" : ""}
-            <textarea className="code" rows={key === "body" ? 6 : 4} spellCheck={false}
-              value={raw[key]} onChange={e => setRaw({ ...raw, [key]: e.target.value })} />
-          </label>)}
+        <p className="full">用 <code>{"{{city}}"}</code> 接收 city 参数，用 <code>{"{{city|北京}}"}</code> 设置默认值。</p>
+        <RequestFields title="查询参数" example={["city", "{{city}}"]} fields={raw.params}
+          change={params => setRaw({ ...raw, params })} />
+        <RequestFields title="请求头" example={["Accept", "application/json"]} fields={raw.headers}
+          change={headers => setRaw({ ...raw, headers })} />
+        {(hasBody || raw.body) && <label className="full">
+          请求体（JSON）{!hasBody && " · 当前请求方法不会发送"}
+          <textarea className="code" rows={6} spellCheck={false}
+            value={raw.body} onChange={e => setRaw({ ...raw, body: e.target.value })} />
+        </label>}
       </>}
       {section === 2 && <>
         <label>返回内容<select value={String(row.response_type || "text")} onChange={e => update("response_type", e.target.value)}>
