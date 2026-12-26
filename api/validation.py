@@ -75,11 +75,11 @@ def _validate_schedules(items: list[dict]) -> None:
         if item.get("enabled", True) is False:
             continue
         label = f"第 {index} 个计划任务"
-        if not _text(item.get("api_key")):
+        if not _text(item.get("api_key")) or any(c.isspace() or c == "=" for c in item["api_key"]):
             raise ValueError(f"{label}尚未选择接口。")
         if not _text(item.get("cron")) or len(item["cron"].split()) != 5:
             raise ValueError(f"{label}需要五段 Cron 表达式，例如 0 9 * * *。")
-        if not isinstance(item.get("named", {}), dict):
+        if not isinstance(item.get("named", {}), dict) or not all(_text(k) for k in item.get("named", {})):
             raise ValueError(f"{label}的调用参数应为 JSON 对象。")
 
 

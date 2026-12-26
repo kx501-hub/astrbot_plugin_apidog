@@ -48,6 +48,8 @@ async def run(
     data_dir: Path,
     raw_args: str,
     context: CallContext,
+    *,
+    named_args: dict[str, str] | None = None,
 ) -> CallResult:
     """
     Load config, resolve API by first token in raw_args, check permission,
@@ -60,6 +62,8 @@ async def run(
     global_config = loader.load_config(data_dir)
 
     args, named = parse_args(raw_args.strip())
+    if named_args is not None:
+        named.update(named_args)
     if not args:
         _log_call("", context, False)
         return CallResult(success=False, message="请提供接口名（第一个参数）。", result_type="text")

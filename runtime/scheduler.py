@@ -25,24 +25,16 @@ _JOB_ID_PREFIX = "apidog_schedule_"
 SendMessageFn = Callable[[str, CallResult], Awaitable[None]]
 
 
-def _build_raw_args(api_key: str, named: dict[str, Any]) -> str:
-    parts = [api_key]
-    for k, v in named.items():
-        v_str = str(v)
-        if " " in v_str or '"' in v_str:
-            v_str = '"' + v_str.replace("\\", "\\\\").replace('"', '\\"') + '"'
-        parts.append(f"{k}={v_str}")
-    return " ".join(parts)
-
-
 async def _run_scheduled(
     data_dir: Path,
-    raw_args: str,
+    api_key: str,
+    named: dict[str, str],
     target_session: str | None,
     send_message: SendMessageFn | None,
 ) -> None:
     ctx = CallContext(user_id="scheduler", group_id=None)
-    result = await run(data_dir, raw_args, ctx)
+    # 直接传入结构化参数，保留空格、引号和路径中的反斜杠。
+    result = await run(data_dir, api_key, ctx, named_args=named)
     if not result.success:
         logger.warning("Scheduled call failed: %s", result.message)
     if target_session and send_message:
@@ -91,7 +83,7 @@ def _register_jobs(
             logger.warning("Schedule item %s missing api_key or cron, skip", i)
             continue
         named = item.get("named") if isinstance(item.get("named"), dict) else {}
-        raw_args = _build_raw_args(api_key, named or {})
+        arguments = {key: str(value) for key, value in named.items()}
         target_session = item.get("target_session")
         if isinstance(target_session, str):
             target_session = target_session.strip() or None
@@ -104,23 +96,13 @@ def _register_jobs(
             logger.warning("Invalid cron %s for schedule %s: %s", cron, job_id, e)
             continue
 
-        def _make_job(
-            ddir: Path,
-            rargs: str,
-            tsession: str | None,
-            sfn: SendMessageFn | None,
-        ):
-            async def _job() -> None:
-                await _run_scheduled(ddir, rargs, tsession, sfn)
-
-            return _job
-
         scheduler.add_job(
-            _make_job(data_dir, raw_args, target_session, send_message),
+            _run_scheduled,
             trigger,
+            args=(data_dir, api_key, arguments, target_session, send_message),
             id=job_id,
         )
-        logger.info("Scheduled job %s: %s at %s", job_id, raw_args, cron)
+        logger.info("Scheduled job %s at %s", job_id, cron)
 
 
 def start_scheduler(data_dir: Path, send_message: SendMessageFn | None = None) -> None:
