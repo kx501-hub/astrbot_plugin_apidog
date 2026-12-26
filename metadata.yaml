@@ -1,5 +1,8 @@
 name: astrbot_plugin_apidog
 display_name: ApiDog
+pages:
+  - name: settings
+    title: ApiDog 配置管理
 version: "1.6.0"
 author: "Kx501"
 desc: 低代码 API Web 管理平台。可视化配置任意 API 并自动注册指令或工具。支持媒体类数据、占位符、限流、认证、权限、计划任务等。

@@ -1,1070 +1,123 @@
-/* ---------- 连接状态条 ---------- */
-.connection-banner {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 30;
-  padding: var(--space-sm) var(--space-md);
-  font-size: 0.9rem;
-  text-align: center;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
-}
-.connection-banner--disconnected {
-  background: var(--error);
-  color: #fff;
-}
-.connection-banner--reconnected {
-  background: var(--nav-active);
-  color: var(--nav-active-text);
-}
-
-/* ---------- 全局与布局 ---------- */
-.app {
-  min-height: 100vh;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-}
-
-#root {
-  min-height: 100vh;
-}
-
-/* 顶栏：固定高度，左侧菜单按钮 + 标题 + 右侧操作区 */
-.app-header {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  height: 2.5rem;
-  padding: 0 var(--space-sm);
-  background: var(--bg-header);
-  border-bottom: 1px solid var(--border);
-  position: relative;
-}
-.app-header__title {
-  font-size: 1rem;
-  font-weight: 600;
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  pointer-events: none;
-}
-.app-header__actions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-/* 顶部按钮 */
-.app-header__btn {
-  min-width: 5.5rem;
-  padding: var(--space-xs) var(--space-md);
-  font-size: 0.875rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-header);
-  color: var(--text);
-  cursor: pointer;
-  font-family: inherit;
-}
-.app-header__btn:hover:not(:disabled) {
-  background: var(--bg-nav-hover);
-}
-.app-header__btn:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-.app-header__menu {
-  flex-shrink: 0;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-header);
-  color: var(--text);
-  font-size: 1.1rem;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.app-header__menu:hover {
-  background: var(--bg-nav-hover);
-}
-
-.app-body {
-  flex: 1;
-  display: flex;
-  min-height: 0;
-}
-
-/* 主内容区：flex 占满，便于后期加宽或加网格 */
-.main-inner {
-  flex: 1;
-  min-width: 0;
-  max-width: 900px;
-  margin: 0 auto;
-  padding: var(--space-md) var(--space-lg) var(--space-xl);
-  width: 100%;
-  box-sizing: border-box;
-}
-
-/* ---------- 侧边栏 ---------- */
-.sidebar {
-  flex-shrink: 0;
-  width: 155px;
-  background: var(--bg-header);
-  border-right: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  transition: width 0.2s ease, transform 0.2s ease;
-}
-
-.sidebar__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-sm);
-  border-bottom: 1px solid var(--border);
-}
-
-.sidebar__title {
-  font-size: 1rem;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sidebar__toggle {
-  flex-shrink: 0;
-  padding: var(--space-sm) var(--space-sm);
-  border: none;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--text);
-  font-size: 0.9rem;
-  font-family: inherit;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.sidebar__toggle:hover {
-  background: var(--bg-nav-hover);
-}
-
-.sidebar-nav {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  padding: var(--space-xs) var(--space-sm);
-}
-
-/* 菜单项 */
-.sidebar-nav a {
-  display: flex;
-  align-items: center;
-  min-height: 2rem;
-  padding: 0 var(--space-sm);
-  border-radius: var(--radius);
-  font-size: 0.9rem;
-  color: inherit;
-  text-decoration: none;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.sidebar-nav a:hover {
-  background: var(--bg-nav-hover);
-}
-
-.sidebar-nav a.active {
-  background: var(--nav-active);
-  color: var(--nav-active-text);
-}
-
-.sidebar-nav__short {
-  display: none;
-}
-
-/* 桌面：折叠时侧栏收窄 */
-.sidebar--collapsed {
-  width: 47.4px;
-}
-
-.sidebar--collapsed .sidebar__title {
-  display: none;
-}
-
-/* 折叠后：头部与导航同一内边距，折叠/展开按钮与下方一字链接在同一竖线居中 */
-.sidebar--collapsed .sidebar__head {
-  padding: var(--space-sm);
-  justify-content: center;
-}
-
-.sidebar--collapsed .sidebar__toggle {
-  width: 100%;
-  text-align: center;
-  padding: var(--space-sm);
-}
-
-.sidebar--collapsed .sidebar-nav__full {
-  display: none;
-}
-
-/* ---------- key/value editor (tool_params_desc) ---------- */
-.kv-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  padding: var(--space-sm);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
-}
-
-.kv-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-}
-
-.kv-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-}
-
-.kv-index {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.9rem;
-  color: var(--text);
-}
-
-.kv-input {
-  width: 100%;
-  max-width: none !important;
-}
-
-.kv-actions {
-  margin-top: var(--space-sm);
-  display: flex;
-  justify-content: flex-end;
-}
-
-.kv-add,
-.kv-del {
-  padding: 0.25em 0.8em;
-  font-size: 0.9rem;
-}
-
-/* 弹窗内：分组最后一个编辑控件不要多余底部空白 */
-.modal .accordion-section .accordion-body .form-group:last-child {
-  margin-bottom: 0;
-}
-
-/* 弹窗内 JSON 编辑区：去掉 textarea 自带的额外上下 margin，避免“请求”分组底部空白看起来翻倍 */
-.modal .accordion-section .accordion-body .json-edit-sm,
-.modal .accordion-section .accordion-body .json-edit {
-  margin-bottom: 0;
-}
-
-.sidebar--collapsed .sidebar-nav__short {
-  display: inline;
-}
-
-.sidebar--collapsed .sidebar-nav a {
-  padding: 0 var(--space-sm);
-  /* 不设 justify-content: center，与展开时左对齐一致，避免展开/折叠时左右跳动 */
-}
-
-/* 遮罩：仅小屏且侧栏展开时显示 */
-.sidebar-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  background: rgba(0, 0, 0, 0.4);
-}
-
-@media (max-width: 768px) {
-  .sidebar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    z-index: 11;
-    width: 170px;
-    box-shadow: 2px 0 8px rgba(0, 0, 0, 0.15);
-  }
-
-  .sidebar--collapsed {
-    width: 170px;
-    transform: translateX(-100%);
-  }
-
-  .sidebar--collapsed .sidebar__title,
-  .sidebar--collapsed .sidebar-nav__short {
-    display: inline;
-  }
-
-  .sidebar--collapsed .sidebar-nav__full {
-    display: inline;
-  }
-
-  .sidebar--collapsed .sidebar-nav__short {
-    display: none;
-  }
-
-  .sidebar--collapsed .sidebar-nav a {
-    text-align: left;
-    padding: 0.5rem 0.75rem;
-  }
-
-  .sidebar-overlay {
-    display: block;
-  }
-
-  .main-inner {
-    margin: 0;
-    max-width: none;
-  }
-  .app.sidebar-collapsed .main-inner {
-    padding-left: var(--space-lg);
-    padding-right: var(--space-lg);
-    max-width: 640px;
-    margin: 0 auto;
-  }
-
-  .form-group textarea.json-edit-sm,
-  .form-group textarea.json-edit {
-    font-size: 16px;
-  }
-}
-
-/* ---------- 弹窗遮罩（与 .modal 配合复用） ---------- */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  background: rgba(0, 0, 0, 0.4);
-}
-
-.modal-backdrop .modal {
-  position: fixed;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  margin: 0;
-  max-height: 88vh;
-  width: 90%;
-  max-width: 720px;
-}
-
-/* ---------- 括号原文（小号） ---------- */
-.field-origin {
-  font-size: 0.66em;
-  color: var(--text-muted);
-  font-weight: normal;
-}
-
-/* ---------- 页面通用（标题 → 说明 → 错误 → 操作区 → 内容） ---------- */
-.page {
-  min-height: 40vh;
-  width: 100%;
-  max-width: 100%;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-.page h2 {
-  font-size: 1.25rem;
-  margin: 0 0 var(--space-sm) 0;
-  font-weight: 600;
-}
-
-/* 标题行：标题 + 主操作按钮，左右分布，小屏换行 */
-.page-header-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-  margin-bottom: var(--space-sm);
-}
-.page-header-row h2 {
-  margin: 0;
-}
-.page-header-row .button-row {
-  margin-bottom: 0;
-}
-
-.page .muted {
-  color: var(--text-muted);
-  font-size: 0.875rem;
-  margin: 0 0 var(--space-sm) 0;
-}
-
-/* 表单项下的说明文字：再小一号，稍微留一点上下空间 */
-.form-group .muted {
-  font-size: 0.75rem;
-  margin-top: -0.2rem;
-  margin-bottom: 0.35rem;
-}
-
-.page .error {
-  color: var(--error);
-  font-size: 0.9rem;
-  margin: 0 0 var(--space-sm) 0;
-}
-
-.page .button-row {
-  display: flex;
-  gap: var(--space-sm);
-  flex-wrap: wrap;
-  margin-bottom: var(--space-md);
-  align-items: center;
-}
-
-/* 窄版居中（如 Login 外层） */
-.page--narrow {
-  margin: var(--space-xl) auto;
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-/* 配置页：输入框不占满整行 */
-.page--config .form-group input:not([type="checkbox"]):not([type="radio"]) {
-  width: auto;
-}
-.page--config .form-group input[type="number"] {
-  max-width: 6rem !important;
-}
-.page--config .form-group input[type="text"] {
-  max-width: 24em !important;
-}
-
-/* 全局配置页：段落与表单项间距适中 */
-.page--config .page-section {
-  margin-top: var(--space-md);
-}
-.page--config .page-section:first-of-type {
-  margin-top: 0;
-}
-.page--config .page-section h3 {
-  margin: 0 0 var(--space-sm) 0;
-}
-.page--config .form-group {
-  margin-bottom: var(--space-sm);
-}
-.page--config .form-group .muted {
-  margin-top: var(--space-xs);
-  margin-bottom: 0;
-}
-.page--config .button-row {
-  margin-bottom: 0;
-}
-
-/* 表单项内警告（如独立指令风险提示） */
-.form-warning {
-  margin: var(--space-sm) 0 0 0;
-  padding: var(--space-sm) var(--space-md);
-  font-size: 0.85rem;
-  color: var(--text);
-  background: var(--bg-accordion-head);
-  border: 1px solid var(--error);
-  border-radius: var(--radius);
-  max-width: 520px;
-}
-
-/* ---------- 登录页 ---------- */
-.page--login {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 60vh;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.page--login .login-card {
-  width: 100%;
-  max-width: 400px;
-  padding: var(--space-xl);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-card);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  box-sizing: border-box;
-}
-
-.login-title {
-  margin: 0 0 var(--space-sm) 0;
-  font-size: 1.35rem;
-  font-weight: 600;
-}
-
-.login-form {
-  margin-top: var(--space-lg);
-}
-
-.login-form .form-group {
-  margin-bottom: var(--space-md);
-}
-
-.login-submit {
-  margin-top: var(--space-sm);
-  padding: 0.5rem 1.5rem;
-  min-width: 6em;
-}
-
-/* ---------- 表单（非弹窗）：输入框适中宽度 ---------- */
-.form-group {
-  margin-bottom: var(--space-md);
-}
-
-.form-group label {
-  display: block;
-  margin-bottom: var(--space-xs);
-  font-size: 0.9rem;
-}
-
-.form-group label.toggle {
-  display: inline-flex;
-  margin-bottom: 0;
-}
-
-/* ---------- 输入框基础样式（统一） ---------- */
-.form-group input:not([type="checkbox"]):not([type="radio"]),
-.form-group textarea,
-.form-group select,
-.table td input.table-input,
-.auth-type-select,
-.json-edit,
-.json-edit-sm {
-  padding: var(--space-sm);
-  border: 1px solid var(--border-input);
-  border-radius: var(--radius);
-  background: var(--bg-input);
-  color: inherit;
-  box-sizing: border-box;
-  font-size: inherit;
-}
-
-/* ---------- 表单（非弹窗）：输入框适中宽度 ---------- */
-.form-group input:not([type="checkbox"]):not([type="radio"]),
-.form-group textarea {
-  width: 100%;
-  max-width: 28em;
-}
-
-/* 全局表单 placeholder：略小一号、颜色更淡一些 */
-.form-group input::placeholder,
-.form-group textarea::placeholder {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
-.form-group input.input-url,
-.form-group input[type="url"] {
-  min-width: 12em;
-  max-width: 100%;
-}
-
-.form-group select,
-.auth-type-select {
-  min-height: 2.25rem;
-  cursor: pointer;
-  width: auto;
-  min-width: 6em;
-  max-width: 14em;
-}
-
-.form-group textarea {
-  min-height: 88px;
-  resize: vertical;
-  font-family: ui-monospace, monospace;
-}
-
-.form-group input[type="number"] {
-  min-width: 6em;
-  max-width: 10em;
-}
-
-/* 可单独控制宽度：给任意 input 加类即可 */
-.input-narrow {
-  max-width: 6rem !important;
-  width: 100%;
-}
-.input-medium {
-  max-width: 18em !important;
-  width: 100%;
-}
-
-.form-group input[type="checkbox"] {
-  margin-right: 0.35rem;
-  vertical-align: middle;
-}
-
-/* ---------- 开关（用 label.toggle 包 input[type="checkbox"] + .toggle__track） ---------- */
-.toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  cursor: pointer;
-  user-select: none;
-}
-
+main { max-width: 1180px; margin: auto; padding: 0 24px 52px; }
+nav, .actions, .tools, .flags, .section-heading, .dialog-heading, footer, .choices, .sections {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+nav { border-bottom: 1px solid var(--line); padding-top: 10px; gap: 3px; }
+.brand { color: var(--accent); margin-right: 26px; font-size: 20px; letter-spacing: -.5px; }
+nav a {
+  position: relative; padding: 13px 17px; border-bottom: 3px solid transparent;
+  font-weight: 500; color: var(--muted);
+}
+nav a:hover, nav a[aria-current] { color: var(--accent); }
+nav a[aria-current] { border-color: currentColor; font-weight: 650; }
+.draft-dot { position: absolute; right: 5px; top: 8px; font-size: 9px; color: var(--draft); }
+header {
+  position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 12px;
+  align-items: center; justify-content: space-between; padding: 18px 0; background: var(--page);
+}
+header p { margin-top: 2px; }
+header .actions { margin-left: auto; }
+.actions span { font-size: 13px; }
+.saved { color: var(--ok); }
+.dirty { color: var(--draft); }
+.error {
+  flex-basis: 100%; background: var(--error-bg); color: var(--danger);
+  border-radius: 8px; padding: 9px 12px; font-size: 14px;
+}
+.tools { margin-bottom: 14px; }
+.tools > input { flex: 1 1 230px; }
+.tools > select { width: auto; }
+.tools .count { font-size: 13px; font-variant-numeric: tabular-nums; }
+section, .collection, .empty {
+  background: var(--paper); border: 1px solid var(--line);
+  border-radius: 14px; margin-bottom: 14px;
+}
+section { padding: 20px; }
+.section-heading, .dialog-heading { justify-content: space-between; }
+.section-heading, section > h2 { margin-bottom: 14px; }
+.section-heading h2 small { margin-left: 6px; }
+.empty { padding: 42px 18px; text-align: center; color: var(--muted); }
+.note { margin: 10px 0 14px; }
+.api-row, .group-row {
+  display: grid; align-items: center; gap: 18px;
+  padding: 14px 18px; grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.api-row + .api-row, .group-row + .group-row { border-top: 1px solid var(--line); }
+.api-identity { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; }
+.method {
+  font: bold 12px/1.5 Consolas, monospace; background: var(--highlight); color: var(--accent);
+  border-radius: 6px; padding: 4px 6px; text-align: center; min-width: 60px;
+}
+.text-link { font: inherit; text-align: left; padding: 0; border: 0; background: transparent; overflow-wrap: anywhere; }
+.text-link:hover { color: var(--accent); }
+.flags { gap: 12px 20px; }
+.toggle, .choices label { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; font-weight: 400; }
+.toggle { font-size: 13px; }
 .toggle input {
-  position: absolute;
-  opacity: 0;
-  width: 0;
-  height: 0;
-  margin: 0;
-  pointer-events: none;
-}
-
-.toggle__track {
-  display: block;
-  width: 2.5em;
-  height: 1.4em;
-  border-radius: 999px;
-  background: linear-gradient(135deg, var(--border), color-mix(in srgb, var(--border) 60%, #ffffff 40%));
-  flex-shrink: 0;
-  position: relative;
-  transition: background 0.2s ease, box-shadow 0.2s ease;
-}
-
-.toggle__track::after {
-  content: "";
-  position: absolute;
-  left: 0.15em;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 1.05em;
-  height: 1.05em;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-  transition: transform 0.2s ease;
-}
-
-.toggle input:checked + .toggle__track {
-  background: linear-gradient(135deg, var(--nav-active), color-mix(in srgb, var(--nav-active) 70%, #ffffff 30%));
-}
-
-.toggle input:checked + .toggle__track::after {
-  transform: translateY(-50%) translateX(1.15em);
-}
-
-.toggle input:focus-visible + .toggle__track {
-  outline: 2px solid var(--link);
-  outline-offset: 2px;
-}
-
-/* ---------- 弹窗内表单：输入框收窄，数字框更窄 ---------- */
-.modal .form-group input:not([type="checkbox"]):not([type="radio"]):not([type="number"]) {
-  width: 100%;
-  max-width: 14em !important;
-  min-width: 0;
-}
-.modal .form-group input.input-url,
-.modal .form-group input[type="url"] {
-  max-width: 14em !important;
-}
-/* 弹窗「基本」内 ID/名称/命令 与 URL 的宽度：改下面两处数值即可 */
-.modal .accordion-section .accordion-body .form-group input.input-short {
-  max-width: 10em !important;
-}
-.modal .accordion-section .accordion-body .form-group input.input-wide {
-  max-width: 22em !important;
-}
-
-.modal .form-group textarea {
-  width: 100%;
-  max-width: none;
-  min-width: 0;
-}
-
-.modal .form-group input[type="number"] {
-  width: 100%;
-  max-width: 8em;
-  min-width: 0;
-}
-
-.modal .form-group select {
-  width: auto;
-  max-width: 10em;
-  min-width: 6em;
-}
-
-/* ---------- 表格：按内容从左延伸，不占满整行 ---------- */
-.table {
-  width: max-content;
-  max-width: 100%;
-  border-collapse: collapse;
-  margin-top: 0;
-  font-size: 0.9rem;
-}
-
-/* 表格横向滚动容器，避免整页产生横向滚动条 */
-.table-scroll {
-  width: 100%;
-  overflow-x: auto;
-}
-.table-scroll .table {
-  max-width: none;
-}
-
-.table th,
-.table td {
-  border: 1px solid var(--border);
-  padding: 0.35rem 0.75rem;
-  text-align: left;
-  vertical-align: middle;
-}
-
-.table th {
-  background: var(--bg-table-th);
-  font-weight: 600;
-  text-align: center;
-}
-
-.table th.col-command {
-  min-width: 5em;
-}
-
-.table th.col-name {
-  min-width: 6em;
-}
-
-/* 表头中的字段注释放在主文字下方，整体更紧凑 */
-.table th .field-origin {
-  display: block;
-  margin-top: -0.1rem;
-}
-
-/* 接口列表中开关列：列宽更紧凑，减少左右空白 */
-.table th.col-flag {
-  min-width: 3.5rem;
-  max-width: 4rem;
-}
-
-.table td input.table-input {
-  width: 100%;
-  min-width: 5em;
-}
-
-.table td input.table-input--wide {
-  min-width: 9em;
-  max-width: 14em;
-}
-
-/* 按页面收窄表格宽输入，避免整列过长 */
-.page--groups .table td input.table-input--wide {
-  max-width: 12em;
-}
-/* 计划任务表：第1列接口 id、第2列 cron、第3列目标会话 */
-.page--schedules .table td:nth-child(1) input.table-input--wide,
-.page--schedules .table td:nth-child(2) input.table-input--wide {
-  max-width: 8em;
-}
-.page--schedules .table td:nth-child(3) input.table-input--wide {
-  min-width: 18em;
-  max-width: 28em;
-}
-
-/* 仅含开关的单元格：开关居中 */
-.table td:has(> .toggle) {
-  text-align: center;
-}
-
-/* 操作列：按钮组紧凑排列并居中 */
-.table td .button-group {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  flex-wrap: wrap;
-}
-
-.table td:has(> .button-group) {
-  text-align: center;
-}
-
-/* ---------- 认证页：参数列内联表单项 ---------- */
-.auth-params {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-.auth-params-query {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  white-space: nowrap;
-}
-
-/* 认证页参数列：短输入框统一宽度，避免过长 */
-.auth-params .table-input:not(.table-input--wide) {
-  width: 7em;
-  min-width: 7em;
-  max-width: 7em;
-}
-.auth-params .table-input:first-of-type {
-  width: 6em;
-  min-width: 6em;
-  max-width: 6em;
-}
-.auth-params .table-input.table-input--wide {
-  min-width: 9em;
-  max-width: 12em;
-}
-
-/* 认证页：第1列名称收窄，第3列 bearer token 框加长，参数里 username/password 放宽 */
-.page--auth .table td:nth-child(1) input.table-input--wide {
-  max-width: 8em;
-}
-.page--auth .table td:nth-child(3) > input.table-input--wide {
-  min-width: 18em;
-  max-width: 28em;
-}
-.page--auth .auth-params .table-input:not(.table-input--wide) {
-  width: 11em;
-  min-width: 11em;
-  max-width: 11em;
-}
-.page--auth .auth-params .table-input:first-of-type {
-  width: 10em;
-  min-width: 10em;
-  max-width: 10em;
-}
-
-/* ---------- 弹窗（可单独用或放在 .modal-backdrop 内居中） ---------- */
-.modal {
-  margin-top: var(--space-lg);
-  /* 收窄左右内边距，让折叠框更贴近弹窗边界一点 */
-  padding: 0 var(--space-sm) var(--space-lg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-card);
-  max-width: 720px;
-  max-height: 88vh;
-  overflow-y: auto;
-  box-sizing: border-box;
-}
-
-.modal-header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-  margin: 0 calc(-1 * var(--space-sm)) var(--space-md) calc(-1 * var(--space-sm));
-  padding: 4px var(--space-sm) 2px;
-  background: var(--bg-card);
-  border-bottom: 1px solid var(--border);
-  border-top-left-radius: var(--radius);
-  border-top-right-radius: var(--radius);
-}
-
-.modal-header h3,
-.modal-header .modal-title {
-  margin: 0;
-  font-size: 1rem;
-  line-height: 1.1;
-  transform: translateY(6px);
-}
-
-.modal-close {
-  flex-shrink: 0;
-  width: 1.25rem;
-  height: 1.25rem;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--text);
-  font-size: 1.1rem;
-  line-height: 1;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.modal-close:hover {
-  background: var(--bg-nav-hover);
-}
-
-.modal h3 {
-  margin: 0 0 var(--space-md) 0;
-  font-size: 1.1rem;
-}
-
-.modal .button-row {
-  margin-top: var(--space-md);
-  margin-bottom: 0;
-}
-
-.modal-body {
-  margin: 0;
-  min-height: 0;
-}
-
-/* 认证页 / Groups 等「编辑 JSON」弹窗：与接口编辑弹窗同宽，内容区限高 */
-.modal--auth-json,
-.modal--raw-json {
-  max-width: 720px;
-}
-
-/* 确认弹窗 */
-.modal-backdrop .modal--confirm {
-  width: 320px;
-  max-width: 90vw;
-  margin-top: var(--space-md);
-  padding: var(--space-sm) var(--space-md) var(--space-sm);
-  box-sizing: border-box;
-}
-.modal-backdrop .modal--confirm .modal-header {
-  margin-top: 0;
-  margin-bottom: var(--space-sm);
-  padding-top: 0px;
-  padding-bottom: 0px;
-}
-.modal-backdrop .modal--confirm .confirm-dialog-message {
-  min-height: 3em;
-  text-align: left;
-}
-.modal-backdrop .modal--confirm .modal-footer {
-  display: flex;
-  gap: var(--space-sm);
-  justify-content: flex-end;
-  margin-top: var(--space-sm);
-  margin-bottom: 0;
-  padding-top: var(--space-sm);
-  padding-bottom: 0;
-  border-top: 1px solid var(--border);
-}
-
-.modal .json-edit--modal {
-  min-height: 180px;
-  max-height: 55vh;
-  margin: 0;
-  resize: vertical;
-}
-
-/* ---------- 折叠区块 ---------- */
-.accordion-section {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  margin-bottom: var(--space-sm);
-  overflow: hidden;
-}
-
-.accordion-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-sm) var(--space-sm);
-  background: var(--bg-accordion-head);
-  cursor: pointer;
-  user-select: none;
-  font-weight: 600;
-  font-size: 0.9rem;
-}
-
-.accordion-head:hover {
-  background: var(--bg-accordion-head-hover);
-}
-
-.accordion-head::after {
-  content: "";
-  width: 0.45rem;
-  height: 0.45rem;
-  border-right: 2px solid var(--accordion-arrow);
-  border-bottom: 2px solid var(--accordion-arrow);
-  transform: rotate(45deg);
-  margin-left: var(--space-sm);
-  transition: transform 0.2s;
-}
-
-.accordion-section.open .accordion-head::after {
-  transform: rotate(-135deg);
-}
-
-.accordion-body {
-  display: none;
-  /* 收窄左右留白，让折叠内容更贴近边框 */
-  padding: var(--space-sm) var(--space-sm) var(--space-md);
-  border-top: 1px solid var(--border);
-}
-
-.accordion-section.open .accordion-body {
-  display: block;
-}
-
-/* ---------- JSON 编辑区 ---------- */
-.json-edit {
-  width: 100%;
-  max-width: none;
-  min-height: 200px;
-  font-family: ui-monospace, monospace;
-  font-size: 0.875rem;
-  margin: var(--space-sm) 0;
-  resize: vertical;
-}
-
-.json-edit-sm {
-  width: 100%;
-  min-height: 120px;
-  font-family: ui-monospace, monospace;
-  font-size: 0.875rem;
-  margin: var(--space-sm) 0;
-  resize: vertical;
-  user-select: text;
-  -webkit-user-select: text;
-  touch-action: manipulation;
-}
-
-.json-edit {
-  user-select: text;
-  -webkit-user-select: text;
-  touch-action: manipulation;
-}
-
-/* ---------- 区块分隔（Config、Groups 等） ---------- */
-.page-section {
-  margin-top: var(--space-lg);
-}
-
-.page-section:first-of-type {
-  margin-top: 0;
-}
-
-.page-section h3 {
-  font-size: 1rem;
-  margin: 0 0 var(--space-sm) 0;
-  font-weight: 600;
-}
-
-.page-section .muted {
-  margin-bottom: var(--space-sm);
-}
-
-.page-section .table {
-  margin-top: var(--space-xs);
+  appearance: none; padding: 3px; border: none; width: 34px; height: 20px;
+  border-radius: 20px; background: var(--muted);
+}
+.toggle input::before { content: ""; display: block; width: 14px; height: 14px; border-radius: 50%; background: var(--paper); }
+.toggle input:checked { background: var(--accent); }
+.toggle input:checked::before { transform: translateX(14px); }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px 20px; }
+.full { grid-column: 1/-1; }
+.choices { margin-top: 9px; gap: 10px 18px; }
+.group-row { grid-template-columns: minmax(140px, 1fr) minmax(180px, 2fr) auto; padding: 14px 0; }
+.group-row label { align-self: start; }
+.group-row button { align-self: end; }
+dialog {
+  color: var(--ink); background: var(--paper); border: 1px solid var(--line);
+  padding: 0; border-radius: 16px; width: min(860px, 95vw); max-width: 95vw;
+  max-height: 92vh; max-height: 92dvh; box-shadow: 0 18px 64px #10163424;
+}
+dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+dialog.compact { width: min(420px, 95vw); }
+dialog::backdrop { background: var(--backdrop); }
+.dialog-heading { padding: 14px 20px; border-bottom: 1px solid var(--line); flex-wrap: nowrap; }
+.dialog-heading h2 { font-size: 18px; }
+.icon { font-size: 24px; line-height: 1; padding: 5px 9px; border: none; color: var(--muted); }
+.dialog-content { padding: 18px 20px; overflow: auto; overscroll-behavior: contain; }
+.sections { position: sticky; top: -18px; padding: 10px 0; margin: -10px 0 10px; gap: 6px; background: var(--paper); }
+.sections button { padding: 7px 12px; border-color: transparent; color: var(--muted); }
+.sections button[aria-pressed=true] { background: var(--highlight); color: var(--accent); font-weight: 600; }
+.editor-fields { padding-bottom: 4px; }
+.param { display: grid; grid-template-columns: 1fr 2fr auto; gap: 8px; margin-bottom: 10px; }
+details { border-top: 1px solid var(--line); padding-top: 12px; }
+details p { margin: 8px 0 12px; }
+footer { justify-content: end; padding: 12px 20px; border-top: 1px solid var(--line); }
+@media (max-width: 880px) {
+  .api-row { grid-template-columns: 1fr auto; gap: 14px; }
+  .api-row .flags { grid-column: 1/-1; grid-row: 2; }
+  .brand { margin-right: 8px; }
+  nav a { padding-inline: 12px; }
+}
+@media (max-width: 680px) {
+  main { padding: 0 12px 28px; }
+  .brand { display: none; }
+  nav { display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 0; }
+  nav a { padding: 7px 4px; font-size: 13px; text-align: center; border-radius: 6px; border: 0; }
+  nav a[aria-current] { background: var(--highlight); }
+  header { padding: 10px 0; gap: 8px; }
+  header h1 { font-size: 19px; }
+  header .actions { width: 100%; gap: 7px; }
+  header .actions span { flex: 1; }
+  header .actions button, .actions button, .sections button { padding: 7px 9px; font-size: 13px; }
+  .tools { gap: 8px; }
+  .tools > input { flex-basis: 100%; }
+  .tools > select { flex: 1; }
+  .api-row, section { padding: 12px; }
+  .api-row, .api-identity, .actions { gap: 8px; }
+  .api-identity { grid-template-columns: auto; justify-items: start; gap: 3px; }
+  .method { padding: 1px 4px; font-size: 11px; min-width: 0; }
+  .flags { gap: 10px 14px; }
+  .group-row, .fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .group-row button { justify-self: end; }
+  .dialog-content, footer, .dialog-heading { padding: 12px; }
+  .sections { top: -12px; gap: 4px; }
+  .param { grid-template-columns: minmax(0, 1fr) auto; }
+  .param input:nth-child(2) { grid-column: 1/-1; grid-row: 2; }
+}
+@media (max-height: 480px) {
+  header, .sections { position: static; }
 }

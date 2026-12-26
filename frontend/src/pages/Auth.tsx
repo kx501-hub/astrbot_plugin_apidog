@@ -1,315 +1,99 @@
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { HeaderActionContext } from "../HeaderActionContext";
-import { ConfirmDialog } from "../ConfirmDialog";
-import { getAuth, putAuth } from "../api";
+import { useState } from "react";
+import { asObject, assertNames, errorText, type Row } from "../api";
+import { Confirm, Empty, JsonEditor, Panel } from "../Panel";
+import { usePanel, type Codec, type PageProps } from "../usePanel";
 
-type AuthEntry = {
-  name: string;
-  type: "bearer" | "api_key" | "basic";
-  token?: string;
-  header?: string;
-  value?: string;
-  inQuery?: boolean;
-  username?: string;
-  password?: string;
+type Entry = { name: string; value: Row };
+const codec: Codec<Entry[]> = {
+  decode: data => Object.entries(asObject(data)).map(([name, value]) =>
+    ({ name, value: asObject(value, `认证「${name}」`) })),
+  encode(entries) {
+    assertNames(entries.map(entry => entry.name), "认证");
+    return Object.fromEntries(entries.map(entry => [entry.name.trim(), entry.value]));
+  },
+  choices: entries => ({ auth: entries.map(entry => entry.name) }),
 };
+const types = { bearer: "Bearer 令牌", api_key: "API 密钥", basic: "用户名和密码" };
 
-function fromApi(data: Record<string, unknown>): AuthEntry[] {
-  return Object.entries(data).map(([name, obj]) => {
-    if (typeof obj !== "object" || obj === null) {
-      return { name, type: "bearer" as const, token: "" };
-    }
-    const o = obj as Record<string, unknown>;
-    const type = String(o.type ?? "bearer").toLowerCase() as AuthEntry["type"];
-    const entry: AuthEntry = { name, type: type === "api_key" ? "api_key" : type === "basic" ? "basic" : "bearer" };
-    if (entry.type === "bearer") {
-      entry.token = String(o.token ?? o.value ?? "");
-    } else if (entry.type === "api_key") {
-      entry.header = String(o.header ?? o.key ?? "X-API-Key");
-      entry.value = String(o.value ?? o.token ?? "");
-      entry.inQuery = o.in === "query";
-    } else {
-      entry.username = String(o.username ?? o.user ?? "");
-      entry.password = String(o.password ?? o.pass ?? "");
-    }
-    return entry;
-  });
-}
-
-function toApi(entries: AuthEntry[]): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const e of entries) {
-    const name = e.name.trim();
-    if (!name) continue;
-    if (e.type === "bearer") {
-      out[name] = { type: "bearer", token: e.token ?? "" };
-    } else if (e.type === "api_key") {
-      out[name] = {
-        type: "api_key",
-        header: e.header ?? "X-API-Key",
-        value: e.value ?? "",
-        ...(e.inQuery ? { in: "query" } : {}),
-      };
-    } else {
-      out[name] = { type: "basic", username: e.username ?? "", password: e.password ?? "" };
-    }
+export default function Auth(props: PageProps) {
+  const { data: entries = [], change, ui } = usePanel(props, codec);
+  const [raw, setRaw] = useState<Row>();
+  const [problem, setProblem] = useState("");
+  const [remove, setRemove] = useState<number>();
+  const [replace, setReplace] = useState<{ index: number; type: string }>();
+  function update(index: number, patch: Partial<Entry>) {
+    change(entries.map((entry, i) => i === index ? { ...entry, ...patch } : entry));
+    setProblem("");
   }
-  return out;
-}
-
-export default function Auth() {
-  const [entries, setEntries] = useState<AuthEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [raw, setRaw] = useState("");
-  const [rawJsonOpen, setRawJsonOpen] = useState(false);
-  const [confirmDeleteIndex, setConfirmDeleteIndex] = useState<number | null>(null);
-
-  useEffect(() => {
-    getAuth()
-      .then((d) => {
-        setEntries(fromApi(d));
-        setRaw(JSON.stringify(d, null, 2));
-      })
-      .catch((e) => setError(String(e)))
-      .finally(() => setLoading(false));
-  }, []);
-
-  const handleSave = useCallback(() => {
-    const body = toApi(entries);
-    setSaving(true);
-    setError(null);
-    putAuth(body)
-      .then(() => {
-        setSaving(false);
-        setRaw(JSON.stringify(body, null, 2));
-      })
-      .catch((e) => {
-        setError(String(e));
-        setSaving(false);
-      });
-  }, [entries]);
-
-  const { setAction } = useContext(HeaderActionContext);
-  const saveRef = useRef(handleSave);
-  useEffect(() => {
-    saveRef.current = handleSave;
-  }, [handleSave]);
-  useEffect(() => {
-    setAction(
-      <button
-        type="button"
-        className="app-header__btn"
-        onClick={() => saveRef.current()}
-        disabled={saving}
-      >
-        {saving ? "保存中…" : "保存此页"}
-      </button>
-    );
-    return () => setAction(null);
-  }, [saving, setAction]);
-
-  const handleSaveRaw = () => {
-    let parsed: Record<string, unknown>;
+  function openJSON() {
     try {
-      parsed = JSON.parse(raw);
-    } catch {
-      setError("JSON 格式无效");
-      return;
-    }
-    setEntries(fromApi(parsed));
-    setSaving(true);
-    setError(null);
-    putAuth(parsed)
-      .then(() => {
-        setSaving(false);
-        setRawJsonOpen(false);
-      })
-      .catch((e) => {
-        setError(String(e));
-        setSaving(false);
-      });
-  };
-
-  const update = (index: number, field: keyof AuthEntry, value: string | boolean) => {
-    setEntries((prev) => {
-      const next = [...prev];
-      next[index] = { ...next[index], [field]: value };
-      return next;
-    });
-  };
-  const add = () => setEntries((prev) => [...prev, { name: "", type: "bearer", token: "" }]);
-  const remove = (index: number) => setConfirmDeleteIndex(index);
-  const doRemove = (index: number) => {
-    setEntries((prev) => prev.filter((_, i) => i !== index));
-    setConfirmDeleteIndex(null);
-  };
-
-  if (loading) return <p>加载中…</p>;
-  return (
-    <div className="page page--auth">
-      <h2>认证 <span className="field-origin">(auth.json)</span></h2>
-      <p className="muted">敏感信息，请勿外泄。建议仅在内网或本机使用本管理页。</p>
-      {error && <p className="error">{error}</p>}
-      <div className="button-row">
-        <button onClick={add}>添加条目</button>
-        <button
-          type="button"
-          onClick={() => {
-            setRaw(JSON.stringify(toApi(entries), null, 2));
-            setRawJsonOpen(true);
-          }}
-        >
-          编辑 JSON
-        </button>
-      </div>
-      <div className="table-scroll">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>名称 <span className="field-origin">(name)</span></th>
-              <th>类型 <span className="field-origin">(type)</span></th>
-              <th>参数 <span className="field-origin">(token / header+value / username+password)</span></th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((e, i) => (
-              <tr key={i}>
-                <td>
-                  <input
-                    className="table-input table-input--wide"
-                    value={e.name}
-                    onChange={(ev) => update(i, "name", ev.target.value)}
-                  />
-                </td>
-                <td>
-                  <select
-                    className="auth-type-select"
-                    value={e.type}
-                    onChange={(ev) => update(i, "type", ev.target.value as AuthEntry["type"])}
-                  >
-                    <option value="bearer">bearer</option>
-                    <option value="api_key">api_key</option>
-                    <option value="basic">basic</option>
-                  </select>
-                </td>
-                <td>
-                  {e.type === "bearer" && (
-                    <input
-                      type="password"
-                      className="table-input table-input--wide"
-                      placeholder="token"
-                      value={e.token ?? ""}
-                      onChange={(ev) => update(i, "token", ev.target.value)}
-                    />
-                  )}
-                  {e.type === "api_key" && (
-                    <span className="auth-params">
-                      <input
-                        className="table-input"
-                        placeholder="header 名"
-                        value={e.header ?? ""}
-                        onChange={(ev) => update(i, "header", ev.target.value)}
-                      />
-                      <input
-                        type="password"
-                        className="table-input table-input--wide"
-                        placeholder="value"
-                        value={e.value ?? ""}
-                        onChange={(ev) => update(i, "value", ev.target.value)}
-                      />
-                      <span className="auth-params-query">
-                        <span>query</span>
-                        <label className="toggle">
-                          <input
-                            type="checkbox"
-                            checked={e.inQuery ?? false}
-                            onChange={(ev) => update(i, "inQuery", ev.target.checked)}
-                          />
-                          <span className="toggle__track" aria-hidden="true" />
-                        </label>
-                      </span>
-                    </span>
-                  )}
-                  {e.type === "basic" && (
-                    <span className="auth-params">
-                      <input
-                        className="table-input"
-                        placeholder="username"
-                        value={e.username ?? ""}
-                        onChange={(ev) => update(i, "username", ev.target.value)}
-                      />
-                      <input
-                        className="table-input"
-                        placeholder="password"
-                        type="password"
-                        value={e.password ?? ""}
-                        onChange={(ev) => update(i, "password", ev.target.value)}
-                      />
-                    </span>
-                  )}
-                </td>
-                <td>
-                  <span className="button-group">
-                    <button type="button" onClick={() => remove(i)}>删除</button>
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {confirmDeleteIndex !== null && (
-        <ConfirmDialog
-          open={true}
-          title="确认删除"
-          message="确定要删除此认证项吗？"
-          onConfirm={() => doRemove(confirmDeleteIndex)}
-          onCancel={() => setConfirmDeleteIndex(null)}
-        />
-      )}
-      {rawJsonOpen && (
-        <div
-          className="modal-backdrop"
-          onKeyDown={(e) => e.key === "Escape" && setRawJsonOpen(false)}
-          role="button"
-          tabIndex={0}
-          aria-label="关闭"
-        >
-          <div
-            className="modal modal--auth-json"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="auth-raw-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-header">
-              <h3 id="auth-raw-title">编辑 JSON</h3>
-              <button type="button" className="modal-close" onClick={() => setRawJsonOpen(false)} aria-label="关闭">❌</button>
-            </div>
-            <div className="accordion-section open">
-              <div className="accordion-head">JSON 内容</div>
-              <div className="accordion-body">
-                <textarea
-                  className="json-edit json-edit--modal"
-                  value={raw}
-                  onChange={(ev) => setRaw(ev.target.value)}
-                  rows={12}
-                />
-              </div>
-            </div>
-            <div className="button-row">
-              <button onClick={handleSaveRaw} disabled={saving}>
-                从 JSON 保存
-              </button>
-              <button type="button" onClick={() => setRawJsonOpen(false)}>取消</button>
-            </div>
-          </div>
+      setRaw(codec.encode(entries) as Row);
+      setProblem("");
+    } catch (error) { setProblem(errorText(error)); }
+  }
+  return <Panel ui={ui} description="按名称复用认证凭据。改名或删除后，请同步修改引用它的接口。"
+    actions={<>
+      <button className="accent" onClick={() => change([{name: "", value: {type: "bearer"}}, ...entries])}>添加凭据</button>
+      <button onClick={openJSON}>编辑 JSON（显示明文）</button>
+      {problem && <p className="error" role="alert">{problem}</p>}
+    </>}>
+    {!entries.length && <Empty>暂无认证凭据。需要令牌、密钥或账号密码的接口可在这里配置。</Empty>}
+    {entries.map(({name, value}, index) => {
+      const type = String(value.type ?? "").toLowerCase();
+      const custom = !Object.hasOwn(types, type);
+      function set(key: string, content: string, alias?: string) {
+        const next = { ...value, [key]: content };
+        if (alias) delete next[alias];
+        update(index, { value: next });
+      }
+      function input(label: string, key: string, alias?: string, secret = false, fallback = "") {
+        return <label>{label}<input type={secret ? "password" : "text"}
+          autoComplete={secret ? "new-password" : "off"} spellCheck={false}
+          value={String(value[key] ?? (alias && value[alias]) ?? fallback)}
+          onChange={e => set(key, e.target.value, alias)} /></label>;
+      }
+      return <section key={index}>
+        <div className="section-heading">
+          <h2>{name || "新凭据"}</h2>
+          <button className="danger" onClick={() => setRemove(index)}>删除</button>
         </div>
-      )}
-    </div>
-  );
+        <div className="fields">
+          <label>凭据名称<input value={name} placeholder="例如 weather" onChange={e => update(index, { name: e.target.value })} /></label>
+          <label>认证方式<select value={custom ? "custom" : type} onChange={e => {
+            const nextType = e.target.value;
+            if (Object.keys(value).some(key => key !== "type")) setReplace({ index, type: nextType });
+            else update(index, { value: { type: nextType } });
+          }}>
+            {custom && <option value="custom">自定义请求头</option>}
+            {Object.entries(types).map(([key, title]) => <option key={key} value={key}>{title}</option>)}
+          </select></label>
+          {type === "bearer" && input("令牌", "token", "value", true)}
+          {type === "basic" && <>
+            {input("用户名", "username", "user")}
+            {input("密码", "password", "pass", true)}
+          </>}
+          {type === "api_key" && <>
+            <label>发送位置<select value={value.in === "query" ? "query" : "header"} onChange={e => set("in", e.target.value)}>
+              <option value="header">请求头</option><option value="query">查询参数</option>
+            </select></label>
+            {input(value.in === "query" ? "参数名" : "请求头名称", "header", "key", false, "X-API-Key")}
+            {input("密钥", "value", "token", true)}
+          </>}
+          {custom && <p className="full">自定义请求头会原样保留。要修改内容，请使用「编辑 JSON」。</p>}
+        </div>
+      </section>;
+    })}
+    {replace && props.active && <Confirm title="切换认证方式？" message="切换后会清空这条凭据的原有参数。"
+      confirm="切换" cancel={() => setReplace(undefined)}
+      proceed={() => { update(replace.index, { value: { type: replace.type } }); setReplace(undefined); }} />}
+    {remove !== undefined && props.active && <Confirm title={`删除「${entries[remove].name || "新凭据"}」？`}
+      message="保存本页后，引用它的接口将无法使用这条凭据。" cancel={() => setRemove(undefined)}
+      proceed={() => { change(entries.filter((_, i) => i !== remove)); setRemove(undefined); }} />}
+    {raw && props.active && <JsonEditor title="编辑认证凭据（明文）" initial={raw}
+      close={() => setRaw(undefined)} apply={value => {
+        const next = codec.decode(value);
+        codec.encode(next);
+        change(next);
+      }} />}
+  </Panel>;
 }

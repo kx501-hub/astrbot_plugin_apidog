@@ -1,140 +1,67 @@
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { HeaderActionContext } from "../HeaderActionContext";
-import { ConfirmDialog } from "../ConfirmDialog";
-import { getSchedules, putSchedules } from "../api";
+import { useState } from "react";
+import { asObject, formatJSON, parseJSON, records, type Row } from "../api";
+import { Confirm, Empty, Panel, Toggle } from "../Panel";
+import { usePanel, type Codec, type PageProps } from "../usePanel";
 
-export default function Schedules() {
-  const [list, setList] = useState<Record<string, unknown>[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [confirmDeleteIndex, setConfirmDeleteIndex] = useState<number | null>(null);
+type Task = { value: Row; args: string };
+const codec: Codec<Task[]> = {
+  decode: data => records(data).map(value => ({ value, args: formatJSON(value.named ?? {}) })),
+  encode: tasks => tasks.map(({value, args}, index) => {
+    const name = `第 ${index + 1} 个任务的调用参数`;
+    return { ...value, named: asObject(parseJSON(args.trim() || "{}", name), name) };
+  }),
+};
 
-  useEffect(() => {
-    getSchedules()
-      .then(setList)
-      .catch((e) => setError(String(e)))
-      .finally(() => setLoading(false));
-  }, []);
-
-  const handleSave = useCallback(() => {
-    setSaving(true);
-    setError(null);
-    putSchedules(list)
-      .then(() => setSaving(false))
-      .catch((e) => {
-        setError(String(e));
-        setSaving(false);
-      });
-  }, [list]);
-
-  const { setAction } = useContext(HeaderActionContext);
-  const saveRef = useRef(handleSave);
-  useEffect(() => {
-    saveRef.current = handleSave;
-  }, [handleSave]);
-  useEffect(() => {
-    setAction(
-      <button
-        type="button"
-        className="app-header__btn"
-        onClick={() => saveRef.current()}
-        disabled={saving}
-      >
-        {saving ? "保存中…" : "保存此页"}
-      </button>
-    );
-    return () => setAction(null);
-  }, [saving, setAction]);
-
-  const update = (index: number, key: string, value: unknown) => {
-    const next = [...list];
-    next[index] = { ...next[index], [key]: value };
-    setList(next);
-  };
-  const remove = (index: number) => setConfirmDeleteIndex(index);
-  const doRemove = (index: number) => {
-    setList(list.filter((_, i) => i !== index));
-    setConfirmDeleteIndex(null);
-  };
-  const add = () =>
-    setList([...list, { api_key: "", cron: "0 9 * * *", named: {}, target_session: "", enabled: true }]);
-
-  if (loading) return <p>加载中…</p>;
-  return (
-    <div className="page page--schedules">
-      <h2>计划任务 <span className="field-origin">(schedules.json)</span></h2>
-      {error && <p className="error">{error}</p>}
-      <div className="button-row">
-        <button onClick={add}>添加任务</button>
-      </div>
-      <div className="table-scroll">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>接口 id <span className="field-origin">(api_key)</span></th>
-              <th>cron 表达式 <span className="field-origin">(cron)</span></th>
-              <th>目标会话 <span className="field-origin">(target_session)</span></th>
-              <th>启用 <span className="field-origin">(enabled)</span></th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((row, i) => (
-              <tr key={i}>
-                <td>
-                  <input
-                    className="table-input table-input--wide"
-                    value={String(row.api_key ?? "")}
-                    onChange={(e) => update(i, "api_key", e.target.value)}
-                    placeholder="接口 id"
-                  />
-                </td>
-                <td>
-                  <input
-                    className="table-input table-input--wide"
-                    value={String(row.cron ?? "")}
-                    onChange={(e) => update(i, "cron", e.target.value)}
-                    placeholder="0 9 * * *"
-                  />
-                </td>
-                <td>
-                  <input
-                    className="table-input table-input--wide"
-                    value={String(row.target_session ?? "")}
-                    onChange={(e) => update(i, "target_session", e.target.value)}
-                    placeholder="可选"
-                  />
-                </td>
-                <td>
-                  <label className="toggle">
-                    <input
-                      type="checkbox"
-                      checked={row.enabled !== false}
-                      onChange={() => update(i, "enabled", row.enabled === false)}
-                    />
-                    <span className="toggle__track" aria-hidden="true" />
-                  </label>
-                </td>
-                <td>
-                  <span className="button-group">
-                    <button type="button" onClick={() => remove(i)}>删除</button>
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {confirmDeleteIndex !== null && (
-        <ConfirmDialog
-          open={true}
-          title="确认删除"
-          message="确定要删除此计划任务吗？"
-          onConfirm={() => doRemove(confirmDeleteIndex)}
-          onCancel={() => setConfirmDeleteIndex(null)}
-        />
-      )}
-    </div>
-  );
+export default function Schedules(props: PageProps) {
+  const { data: tasks = [], ui, change } = usePanel(props, codec);
+  const [remove, setRemove] = useState<number | null>(null);
+  function edit(i: number, key: string, value: unknown) {
+    change(tasks.map((task, j) => j === i ? { ...task, value: { ...task.value, [key]: value } } : task));
+  }
+  function add() {
+    change([{ value: { api_key: "", cron: "0 9 * * *", enabled: true, target_session: "" }, args: "{}" }, ...tasks]);
+  }
+  return <Panel ui={ui} description="定时调用接口，可将结果发到指定会话。保存后立即更新调度。"
+    actions={<><button className="accent" onClick={add}>添加任务</button>
+      <span className="count">已启用 {tasks.filter(t => t.value.enabled !== false).length} / {tasks.length}</span>
+    </>}>
+    <datalist id="scheduled-apis">{props.choices.apis?.map(({id, name}, i) =>
+      <option key={i} value={id}>{name || id}</option>)}</datalist>
+    {!tasks.length && <Empty>还没有计划任务。先保存一个启用的接口，再添加任务。</Empty>}
+    {tasks.map(({value, args}, i) => (
+      <section key={i}>
+        <div className="section-heading">
+          <h2>任务 {i + 1} {String(value.api_key || "")}</h2>
+          <div className="actions">
+            <Toggle label="启用" checked={value.enabled !== false} change={flag => edit(i, "enabled", flag)} />
+            <button className="danger" onClick={() => setRemove(i)}>删除</button>
+          </div>
+        </div>
+        <div className="fields">
+          <label>接口 ID
+            <input list="scheduled-apis" value={String(value.api_key ?? "")} placeholder="选择或填写接口 ID"
+              onChange={e => edit(i, "api_key", e.target.value)} />
+          </label>
+          <label>执行时间（Cron）
+            <input value={String(value.cron ?? "")} onChange={e => edit(i, "cron", e.target.value)} />
+            <small>分、时、日、月、星期。例如 0 9 * * * 表示每天 9 点。</small>
+          </label>
+          <label>目标会话（可选）
+            <input value={String(value.target_session ?? "")} placeholder="AstrBot 会话标识"
+              onChange={e => edit(i, "target_session", e.target.value)} />
+            <small>留空只调用接口，不发送结果。</small>
+          </label>
+          <label>调用参数（JSON）
+            <textarea rows={3} className="code" value={args} placeholder={'{"city": "北京"}'}
+              onChange={e => change(tasks.map((t, j) => i === j ? { ...t, args: e.target.value } : t))} />
+            <small>例如 <code>{'{"city": "北京"}'}</code>，没有参数可留空。</small>
+          </label>
+        </div>
+      </section>
+    ))}
+    {!!tasks.length && <p className="note">任务使用 scheduler 身份调用。若接口限制了用户分组，请将 scheduler 加入允许的分组。仅限群聊的接口无法由计划任务调用。</p>}
+    {remove !== null && props.active && <Confirm title={`删除任务 ${remove + 1}？`}
+      message="保存本页后将停止此任务。" cancel={() => setRemove(null)}
+      proceed={() => { change(tasks.filter((_, i) => i !== remove)); setRemove(null); }} />}
+  </Panel>;
 }
